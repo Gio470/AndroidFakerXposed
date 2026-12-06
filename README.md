@@ -6,6 +6,10 @@
 
 <p align="center">An LSPosed module that gives each app you choose its own fake device identity.</p>
 
+<p align="center">
+  <img src=".github/screenshots.png" alt="The Apps list, an app's fake IDs, Settings and Logs">
+</p>
+
 ## Features
 
 - A separate fake identity per app: IMEIs, Android ID, advertising ID, SIM and carrier details, Wi-Fi and Bluetooth addresses, and Build fields
