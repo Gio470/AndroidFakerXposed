@@ -1,0 +1,12 @@
+<resources>
+    <!-- Window colours before Compose draws; the screens use the palette generated in ui/Theme.kt. -->
+    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#3F5A7D</item>
+        <item name="colorSurface">#F7F9FC</item>
+        <item name="android:windowBackground">#F7F9FC</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
