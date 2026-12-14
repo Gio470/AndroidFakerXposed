@@ -1,6 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own texts, and the ones from FinaSU that had to name something else. -->
 <resources>
     <string name="app_name">AndroidFakerXposed</string>
     <string name="module_description">Fake device identities for the apps you choose</string>
     <string-array name="xposed_scope"><item>dev.gio.androidfakerxposed</item></string-array>
-    <color name="icon_background">#C6EFCB</color>
+
+    <string name="apps">Apps</string>
+    <string name="logs">Logs</string>
+    <string name="home_check">Check again</string>
+
+    <string name="settings_sounds">Interface sounds</string>
+    <string name="settings_sound_style">Sound style</string>
+    <string name="settings_vibration">Touch vibration</string>
+
+    <string name="about_licenses">Open source licenses</string>
+    <string name="about_license_texts">License texts</string>
+    <string name="about_finasu">FinaSU</string>
+    <string name="about_finasu_summary">The interface code, GPL-3.0</string>
+    <string name="settings_category_navigation">Navigation</string>
+    <string name="settings_home_layout_list">List</string>
 </resources>

@@ -1,27 +1,34 @@
 package dev.gio.androidfakerxposed
 
-import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.unit.Density
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import dev.gio.androidfakerxposed.core.Fields
 import dev.gio.androidfakerxposed.core.RestartActions
-import dev.gio.androidfakerxposed.ui.FakerTheme
 import dev.gio.androidfakerxposed.ui.Feedback
-import dev.gio.androidfakerxposed.ui.Palette
-import dev.gio.androidfakerxposed.ui.StartupSplash
-import dev.gio.androidfakerxposed.ui.UiSettings
+import dev.gio.androidfakerxposed.ui.SoundConfig
 import dev.gio.androidfakerxposed.ui.UiSounds
+import dev.gio.fina.ui.theme.FontConfig
+import dev.gio.fina.ui.theme.LookConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,8 +40,6 @@ internal class AppModel(val activity: MainActivity, val restart: RestartControll
     var apps by mutableStateOf<List<InstalledApp>>(emptyList())
         private set
     var loading by mutableStateOf(false)
-        private set
-    var ui by mutableStateOf(store.readUi())
         private set
     var history by mutableStateOf(store.readLog())
         private set
@@ -107,8 +112,7 @@ internal class AppModel(val activity: MainActivity, val restart: RestartControll
         Feedback.success(activity.window?.decorView)
         val revision = state.revision
         activity.lifecycleScope.launch {
-            val undo = snackbar.showSnackbar("Identifiers regenerated", "Undo", withDismissAction = true) ==
-                SnackbarResult.ActionPerformed
+            val undo = snackbar.showSnackbar("New IDs set", "Undo") == SnackbarResult.ActionPerformed
             if (undo && state.revision == revision && change(previous)) log("ids", "Undid regenerating IDs")
         }
     }
@@ -168,13 +172,6 @@ internal class AppModel(val activity: MainActivity, val restart: RestartControll
         }
     }
 
-    /** [previewSound] plays the sound style once it is ready, so a choice can be heard. */
-    fun updateUi(next: UiSettings, previewSound: Boolean = false) {
-        ui = next
-        Feedback.apply(next, previewSound)
-        runCatching { store.writeUi(next) }
-    }
-
     fun log(kind: String, text: String) {
         history = (listOf(LogEntry(System.currentTimeMillis(), kind, text)) + history).take(LogCodec.LIMIT)
         runCatching { store.writeLog(history) }
@@ -211,25 +208,47 @@ internal class AppModel(val activity: MainActivity, val restart: RestartControll
         }
     }
 
-    /** A problem to report: a toast with the error sound and buzz. */
-    fun notice(text: String) = Feedback.toast(activity, activity.window?.decorView, text, success = false)
+    /** A problem to report, with the error sound and buzz. */
+    fun notice(text: String) {
+        Feedback.error(activity.window?.decorView)
+        activity.lifecycleScope.launch { snackbar.showSnackbar(text) }
+    }
 }
 
 class MainActivity : ComponentActivity() {
     private lateinit var model: AppModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        var contentReady = false
+        val started = SystemClock.uptimeMillis()
+        splash.setKeepOnScreenCondition { !contentReady || SystemClock.uptimeMillis() - started < SPLASH_MILLIS }
+
+        FontConfig.load()
+        UiSounds.init(this)
         model = AppModel(this, ViewModelProvider(this)[RestartController::class.java])
-        UiSounds.init(this, model.ui)
-        Feedback.apply(model.ui)
         model.loadApps()
-        setContent { AppTheme(model) { FakerApp(model) } }
-        if (savedInstanceState == null) {
-            val systemDark =
-                resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-            StartupSplash.show(this, model.ui, schemeFor(model.ui, isDark(model.ui, systemDark)))
+
+        setContent {
+            val dark = LookConfig.isDark
+            DisposableEffect(dark) {
+                val clear = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(clear, clear)
+                if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+                onDispose { }
+            }
+            val view = LocalView.current
+            SideEffect { view.isHapticFeedbackEnabled = SoundConfig.haptics }
+            val density = LocalDensity.current
+            val scale = LookConfig.pageScale
+            CompositionLocalProvider(
+                LocalUriHandler provides safeUriHandler(),
+                LocalDensity provides remember(density, scale) { Density(density.density * scale, density.fontScale) },
+            ) {
+                FakerApp(model)
+                SideEffect { contentReady = true }
+            }
         }
     }
 
@@ -238,26 +257,25 @@ class MainActivity : ComponentActivity() {
         model.publish()
     }
 
-    private fun schemeFor(ui: UiSettings, dark: Boolean) =
-        Palette.scheme(Palette.seed(this, ui), dark, Palette.style(ui), ui.pureBlack)
+    private companion object {
+        const val SPLASH_MILLIS = 500L
+    }
 }
 
-private fun isDark(ui: UiSettings, systemDark: Boolean) = ui.theme == "dark" || ui.theme == "system" && systemDark
-
-/** The generated palette, light or dark per the Theme setting, with matching system bar icons. */
+/** Opens links, and says so when nothing on the phone can. */
 @Composable
-private fun AppTheme(m: AppModel, content: @Composable () -> Unit) {
-    val ui = m.ui
-    val dark = isDark(ui, isSystemInDarkTheme())
-    val scheme = remember(ui.dynamic, ui.customColor, ui.paletteStyle, ui.pureBlack, dark) {
-        Palette.scheme(Palette.seed(m.activity, ui), dark, Palette.style(ui), ui.pureBlack)
-    }
-    val view = LocalView.current
-    SideEffect {
-        WindowCompat.getInsetsController(m.activity.window, view).apply {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
+private fun safeUriHandler(): UriHandler {
+    val context = LocalContext.current
+    val system = LocalUriHandler.current
+    return remember(context, system) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                try {
+                    system.openUri(uri)
+                } catch (_: IllegalArgumentException) {
+                    Toast.makeText(context, R.string.external_link_open_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
-    FakerTheme(scheme, ui, content)
 }

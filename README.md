@@ -17,7 +17,7 @@
 - Randomize IDs for all enabled apps at once
 - Fast Reboot closes the enabled apps so they load their new IDs
 - A log of changes, Fast Reboot results and LSPosed errors
-- Dynamic or custom colours, a liquid-glass navigation bar, animated backgrounds, interface sounds and vibration
+- The same interface as [ADBox](https://github.com/Gio470/ADBox): light and dark themes, custom colours, three home layouts, a liquid-glass navigation bar (Android 13 or newer), interface sounds and vibration
 
 ## Requirements
 
@@ -39,15 +39,10 @@
 
 ## Credits
 
-- [Redmagic Tools](https://github.com/Gio470/Redmagic10Pro-tools-Evolution-X-): design, glass bars, sounds and settings
-- [Morphe Manager](https://github.com/MorpheApp/morphe-manager): background animations and the drawer
-- [NPatch](https://github.com/7723mod/NPatch): floating glass bar
-- Bus-tracker: docked bar
-- [Essentials](https://github.com/sameerasw/essentials): edge blur and back bar
-- [YukiSU](https://github.com/Rouyashiki/YukiSU): motion presets
-- [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) by Kyant: blur and refraction
-- [Font Awesome Free](https://github.com/FortAwesome/Font-Awesome): icons
+- [FinaSU](https://github.com/LyraVoid/FinaSU), based on [KernelSU](https://github.com/tiann/KernelSU): the interface
+- [COUI-Kit](https://github.com/ItosEO/COUI-Kit): the components it is drawn with
+- [Redmagic Tools](https://github.com/Gio470/Redmagic10Pro-tools-Evolution-X-): sounds and vibration
 
 ## Licence
 
-[GPL-3.0](LICENSE). Code taken from other projects keeps its original notices.
+[GPL-3.0](LICENSE). Code taken from other projects is listed in [NOTICE.md](NOTICE.md).

@@ -1,6 +1,5 @@
 /*
- * Interface sounds, touch vibration and toast messages, ported from Redmagic Tools (UiSounds,
- * UiHaptics and UiToast). The clips are its eight presets, synthesized by scripts/make_sounds.py
+ * Interface sounds and touch vibration, ported from Redmagic Tools (UiSounds and UiHaptics). The clips are its eight presets, synthesized by scripts/make_sounds.py
  * into res/raw as sfx_<preset>_<sound>.wav.
  */
 package dev.gio.androidfakerxposed.ui
@@ -10,12 +9,11 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.widget.Toast
+import dev.gio.fina.data.choice
+import dev.gio.fina.data.switch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLongArray
@@ -30,6 +28,13 @@ enum class SoundPreset(val key: String, val label: String) {
     RETRO("retro", "Retro"),
     SCIFI("scifi", "Sci-fi"),
     MECHANICAL("mechanical", "Mechanical"),
+}
+
+/** The Sounds settings. */
+internal object SoundConfig {
+    var sounds by switch("sounds", true)
+    var preset by choice("sound_preset", SoundPreset.entries, SoundPreset.BUBBLE)
+    var haptics by switch("haptics", true)
 }
 
 /**
@@ -74,9 +79,6 @@ internal object UiSounds {
     @Volatile private var samples: Map<Sound, Int> = emptyMap()
     @Volatile private var pool: SoundPool? = null
     @Volatile private var app: Context? = null
-    @Volatile var enabled = true
-        private set
-    @Volatile private var preset = SoundPreset.BUBBLE
 
     /** A sample to play once it has loaded: the preview of a newly chosen preset. */
     @Volatile private var previewSample = 0
@@ -84,16 +86,14 @@ internal object UiSounds {
     /** Only touched on [player]'s thread. */
     private var clickStream = 0
 
-    /** Loads [ui]'s preset in the background, once. */
-    fun init(context: Context, ui: UiSettings) {
+    /** Loads the chosen preset in the background, once. */
+    fun init(context: Context) {
         synchronized(this) {
             if (app != null) return
             app = context.applicationContext
         }
         val app = context.applicationContext
-        enabled = ui.sounds
-        preset = ui.soundPreset
-        val chosen = preset
+        val chosen = SoundConfig.preset
         loader.execute {
             runCatching {
                 // Media rather than sonification: the clips follow the media volume like any other app sound.
@@ -107,7 +107,7 @@ internal object UiSounds {
                     loaded += sampleId
                     if (sampleId == previewSample) {
                         previewSample = 0
-                        if (enabled) player.execute { runCatching { start(sp, Sound.SUCCESS, sampleId) } }
+                        if (SoundConfig.sounds) player.execute { runCatching { start(sp, Sound.SUCCESS, sampleId) } }
                     }
                 }
                 pool = sp
@@ -116,22 +116,17 @@ internal object UiSounds {
         }
     }
 
-    /** Follows [ui]. A new preset is loaded and, with [preview], heard once it is ready. */
-    fun apply(ui: UiSettings, preview: Boolean) {
-        enabled = ui.sounds
-        val next = ui.soundPreset
-        if (next == preset) {
-            if (preview) play(Sound.SUCCESS)
-            return
-        }
-        preset = next
+    /** Switches to [preset], which is heard once it is ready. */
+    fun choose(preset: SoundPreset) {
+        if (preset == SoundConfig.preset) return play(Sound.SUCCESS)
+        SoundConfig.preset = preset
         val app = app ?: return
         loader.execute {
             runCatching {
                 val sp = pool ?: return@runCatching
                 // A newer choice is already queued behind this one: leave the work to it.
-                if (preset != next) return@runCatching
-                load(app, sp, next, preview)
+                if (SoundConfig.preset != preset) return@runCatching
+                load(app, sp, preset, preview = true)
             }
         }
     }
@@ -159,7 +154,7 @@ internal object UiSounds {
 
     /** Plays [sound] unless sounds are off or it played too recently. Never throws or blocks. */
     fun play(sound: Sound) {
-        if (!enabled) return
+        if (!SoundConfig.sounds) return
         val sp = pool ?: return
         val sample = samples[sound] ?: return
         if (sample !in loaded) return
@@ -194,12 +189,11 @@ internal object UiHaptics {
     /** A fast slider drag passes steps quicker than a motor can usefully pulse. */
     private const val TICK_GAP_MS = 30L
 
-    @Volatile var enabled = true
     @Volatile private var lastTickAt = 0L
 
     /** Main thread only. */
     fun perform(view: View?, kind: Kind) {
-        if (view == null || !enabled) return
+        if (view == null || !SoundConfig.haptics) return
         if (kind == Kind.TICK) {
             val now = SystemClock.uptimeMillis()
             if (now - lastTickAt < TICK_GAP_MS) return
@@ -243,12 +237,6 @@ internal object UiHaptics {
 
 /** What each kind of interaction sounds and feels like. */
 internal object Feedback {
-    /** Follows the Sounds and vibration settings. [preview] plays a newly picked preset. */
-    fun apply(ui: UiSettings, preview: Boolean = false) {
-        UiHaptics.enabled = ui.haptics
-        UiSounds.apply(ui, preview)
-    }
-
     fun tap(view: View?) {
         UiHaptics.perform(view, UiHaptics.Kind.TAP)
         UiSounds.play(UiSounds.Sound.CLICK)
@@ -283,19 +271,6 @@ internal object Feedback {
     fun error(view: View?) {
         UiHaptics.perform(view, UiHaptics.Kind.REJECT)
         UiSounds.play(UiSounds.Sound.ERROR)
-    }
-
-    /**
-     * A toast that is felt as well as read: a confirm tap and chime for a success, a reject buzz and
-     * tone for an error. Errors stay up longer, since they usually say what to do next. Safe from any thread.
-     */
-    fun toast(context: Context, view: View?, message: String, success: Boolean) {
-        val run = Runnable {
-            if (success) success(view) else error(view)
-            Toast.makeText(context.applicationContext, message, if (success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG)
-                .show()
-        }
-        if (Looper.myLooper() == Looper.getMainLooper()) run.run() else Handler(Looper.getMainLooper()).post(run)
     }
 }
 

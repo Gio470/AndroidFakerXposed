@@ -5,7 +5,6 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import dev.gio.androidfakerxposed.core.BuildFields
 import dev.gio.androidfakerxposed.core.Fields
-import dev.gio.androidfakerxposed.ui.UiSettings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -55,7 +54,7 @@ private fun defaultValue(key: String): String {
     val real = runCatching {
         val binding = requireNotNull(BuildFields.ALL[key])
         val owner = if (binding.owner == "version") Build.VERSION::class.java else Build::class.java
-        owner.getField(binding.name).get(null).toString()
+        owner.getField(binding.name).get(null)?.toString()
     }.getOrNull()
     return real?.let { runCatching { Fields.normalize(key, it) }.getOrNull() }
         ?: if (key == "sdk") "${Build.VERSION.SDK_INT.coerceIn(21, 99)}" else "unknown"
@@ -183,9 +182,6 @@ internal class Store(private val context: Context) {
         cachedState = next
         next
     }
-
-    fun readUi(): UiSettings = UiSettings.decode(prefs.getString("ui", null))
-    fun writeUi(ui: UiSettings) = prefs.write(mapOf("ui" to ui.encode()))
 
     fun readLog(): List<LogEntry> = runCatching { LogCodec.decode(prefs.getString("log", null) ?: "[]") }.getOrDefault(emptyList())
     fun writeLog(entries: List<LogEntry>) = prefs.write(mapOf("log" to LogCodec.encode(entries)))

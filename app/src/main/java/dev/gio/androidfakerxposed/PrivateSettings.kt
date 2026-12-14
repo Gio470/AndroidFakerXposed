@@ -9,12 +9,16 @@ import java.io.FileNotFoundException
 private const val LIMIT = 2_097_152
 
 /** Owner-only key/value file. LSPosed redirects getSharedPreferences for modules, so this avoids it. */
-internal class PrivateSettings(context: Context) {
-    private val file = AtomicFile(File(context.noBackupFilesDir, "settings.json"))
+internal class PrivateSettings(context: Context, name: String = "settings.json") {
+    private val file = AtomicFile(File(context.noBackupFilesDir, name))
 
     fun getString(key: String, fallback: String?): String? = synchronized(lock) { read()[key] ?: fallback }
 
     fun write(values: Map<String, String>) = synchronized(lock) { save(read() + values) }
+
+    fun readAll(): Map<String, String> = synchronized(lock) { read() }
+
+    fun writeAll(values: Map<String, String>) = synchronized(lock) { save(values) }
 
     private fun read(): Map<String, String> {
         val bytes = try {

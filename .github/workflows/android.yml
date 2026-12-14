@@ -16,10 +16,10 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-36 build-tools;35.0.0'
+          packages: 'platforms;android-37.2 build-tools;36.1.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
+          gradle-version: '9.9.1'
       # The release key is kept in the repository's secrets: RELEASE_KEYSTORE_BASE64 (the keystore file in
       # base64) plus SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS and SIGNING_KEY_PASSWORD. Without them (forks,
       # or before they are added) everything still builds and is linted, but no APK is signed or uploaded.
