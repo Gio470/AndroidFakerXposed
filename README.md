@@ -27,7 +27,7 @@
 
 ## Installation
 
-1. Download the APK from the latest [Actions](https://github.com/Gio470/AndroidFakerXposed/actions) run and install it.
+1. Download the APK from the [latest release](https://github.com/Gio470/AndroidFakerXposed/releases/latest) and install it.
 2. In LSPosed, enable AndroidFakerXposed and add both the module itself and your target apps to its scope.
 3. Open the app, turn on the apps you want to fake, then use Fast Reboot or restart them.
 
